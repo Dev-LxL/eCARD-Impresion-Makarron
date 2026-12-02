@@ -1275,3 +1275,16 @@ html body main #inicio .intro-cta .btn {
 html body main #inicio .card-mark .hero-person em{
     color:#E87575!important;
 }
+
+
+/* LXL v1.3.1 - icono guardar contacto movil */
+@media (max-width: 767px) {
+    #tarjeta #vcard-secondary > .icon {
+        width: 21px;
+        height: 21px;
+        min-width: 21px;
+        min-height: 21px;
+        flex: 0 0 21px;
+        align-self: center;
+    }
+}
