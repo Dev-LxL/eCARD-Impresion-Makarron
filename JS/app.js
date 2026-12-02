@@ -13,7 +13,7 @@ c.addEventListener('keydown',event=>{
   const card=event.target.closest('.bike-card');
   if(!card)return;
   const video=event.shiftKey
-    ? (event.target.matches('.video-description summary') ? card.querySelector('video') : null)
+    ? (event.target.matches('.bike-body a') ? card.querySelector('video') : null)
     : (event.target.matches('.bike-body a') ? card.nextElementSibling?.querySelector('video') : null);
   if(!video)return;
   const {left,right}=video.getBoundingClientRect();
@@ -52,3 +52,114 @@ function syncVideos(){for(const v of videos){if(document.hidden || (visible.get(
 for(const v of videos){v.muted=true;v.addEventListener('pause',()=>{if(autoPausing.has(v))autoPausing.delete(v);else if((visible.get(v)||0)>=.5)manualPaused.add(v);});v.addEventListener('play',()=>manualPaused.delete(v));}
 if('IntersectionObserver' in window){const videoObserver=new IntersectionObserver(entries=>{for(const e of entries)visible.set(e.target,e.intersectionRatio);syncVideos();},{threshold:[0,.5,1]});videos.forEach(v=>videoObserver.observe(v));document.addEventListener('visibilitychange',syncVideos);reduceMotion.addEventListener('change',()=>{if(reduceMotion.matches)videos.forEach(pauseAuto);else syncVideos();});}
 
+
+
+/* Makarron v1.1 - rotacion cada 3 segundos */
+(()=>{
+    const track=document.getElementById('carousel');
+    const toggle=document.getElementById('carousel-rotation');
+    const section=document.getElementById('motos');
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
+
+    if(!track||!toggle||!section)return;
+
+    let paused=motion.matches;
+    let hovering=false;
+    let inView=false;
+    let lastInteraction=0;
+    let touching=false;
+
+    function render(){
+        toggle.textContent=paused?'Reanudar':'Pausar';
+        toggle.setAttribute(
+            'aria-label',
+            paused
+            ?'Reanudar rotación automática'
+            :'Pausar rotación automática'
+        );
+    }
+
+    toggle.addEventListener('click',()=>{
+        paused=!paused;
+        lastInteraction=Date.now();
+        render();
+    });
+
+    track.addEventListener('pointerenter',e=>{
+        if(e.pointerType==='mouse')hovering=true;
+    });
+
+    track.addEventListener('pointerleave',()=>{
+        hovering=false;
+    });
+
+    track.addEventListener('pointerdown',()=>{
+        touching=true;
+        lastInteraction=Date.now();
+    });
+
+    for(const event of ['pointerup','pointercancel']){
+        window.addEventListener(event,()=>{
+            touching=false;
+        });
+    }
+
+    section.addEventListener('pointerdown',()=>{
+        lastInteraction=Date.now();
+    });
+
+    section.addEventListener('keydown',()=>{
+        lastInteraction=Date.now();
+    });
+
+    section.addEventListener('focusin',e=>{
+        if(e.target!==toggle){
+            paused=true;
+            render();
+        }
+    });
+
+    motion.addEventListener('change',()=>{
+        if(motion.matches)paused=true;
+        render();
+    });
+
+    if('IntersectionObserver' in window){
+        const observer=new IntersectionObserver(entries=>{
+            inView=entries[0].isIntersecting;
+        },{threshold:0.1});
+
+        observer.observe(track);
+    }
+
+    setInterval(()=>{
+        const focused=document.activeElement;
+
+        if(
+            paused||
+            hovering||
+            touching||
+            !inView||
+            document.hidden||
+            (section.contains(focused)&&focused!==toggle)||
+            Date.now()-lastInteraction<3000
+        )return;
+
+        const cards=[...track.querySelectorAll('.bike-card')];
+        if(cards.length<2)return;
+
+        const limit=track.scrollWidth-track.clientWidth;
+        if(limit<=2)return;
+
+        const step=cards[1].offsetLeft-cards[0].offsetLeft;
+
+        track.scrollTo({
+            left:track.scrollLeft>=limit-4
+                ?0
+                :Math.min(track.scrollLeft+step,limit),
+            behavior:motion.matches?'instant':'smooth'
+        });
+    },3000);
+
+    render();
+})();
