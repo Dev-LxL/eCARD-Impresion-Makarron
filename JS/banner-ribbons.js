@@ -1,13 +1,12 @@
 (() => {
   const hero = document.getElementById('inicio');
   const canvas = hero.querySelector('.banner-ribbons');
-  const button = hero.querySelector('.banner-pause');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let render;
-  let frame = 0;
+  let frame = null;
+  let deadline = 0;
   let phase = 0;
   let lastDraw = 0;
-  let paused = false;
   let visible = false;
   let loading = false;
   let unavailable = false;
@@ -148,6 +147,12 @@
   }
 
   function draw(now) {
+    frame = null;
+    if (!visible || document.hidden || reduced.matches || unavailable) {
+      update();
+      return;
+    }
+    if (now >= deadline) return;
     frame = requestAnimationFrame(draw);
     if (lastDraw && now - lastDraw < 32) return;
     if (lastDraw) phase = (phase + (now - lastDraw) * 2 * Math.PI / 14500) % (2 * Math.PI);
@@ -171,39 +176,39 @@
     }
   }
 
-  function update() {
-    cancelAnimationFrame(frame);
-    lastDraw = 0;
+  function update(sizeChanged = false) {
     const enabled = Boolean(render) && !reduced.matches && !unavailable;
     canvas.hidden = !enabled;
-    button.hidden = !enabled;
-    if (enabled && visible && !document.hidden) {
+    if (!enabled || !visible || document.hidden) {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      deadline = 0;
+      lastDraw = 0;
+      if (!render && visible && !document.hidden && !reduced.matches && !unavailable && !loading) {
+        initialise();
+      }
+      return;
+    }
+    if (!deadline) {
+      deadline = performance.now() + 5000;
       render(phase, true);
-      if (!paused) frame = requestAnimationFrame(draw);
-    } else if (!render && visible && !document.hidden && !reduced.matches && !unavailable && !loading) {
-      initialise();
+      frame = requestAnimationFrame(draw);
+    } else if (sizeChanged) {
+      render(phase, true);
     }
   }
 
-  button.addEventListener('click', () => {
-    paused = !paused;
-    button.textContent = paused ? 'Reanudar animación' : 'Pausar animación';
-    update();
-  });
   canvas.addEventListener('webglcontextlost', () => {
     unavailable = true;
     update();
   });
-  reduced.addEventListener('change', update);
-  document.addEventListener('visibilitychange', update);
-  window.addEventListener('resize', update);
+  reduced.addEventListener('change', () => update());
+  document.addEventListener('visibilitychange', () => update());
+  window.addEventListener('resize', () => update(true));
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       update();
     }).observe(hero);
-  } else {
-    visible = true;
-    update();
   }
 })();
